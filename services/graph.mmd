@@ -1,0 +1,26 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	detect_modality(detect_modality)
+	image_forensics(image_forensics)
+	claim_verification(claim_verification)
+	provenance_tracing(provenance_tracing)
+	aggregate(aggregate)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> detect_modality;
+	claim_verification --> aggregate;
+	detect_modality -.-> __end__;
+	detect_modality -.-> claim_verification;
+	detect_modality -.-> image_forensics;
+	detect_modality -.-> provenance_tracing;
+	image_forensics -.-> claim_verification;
+	image_forensics -.-> provenance_tracing;
+	provenance_tracing --> aggregate;
+	aggregate --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc
