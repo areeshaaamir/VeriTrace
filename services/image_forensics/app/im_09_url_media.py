@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from html.parser import HTMLParser
 from typing import Any
+from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlparse
 from urllib.request import Request, urlopen
 
@@ -51,18 +52,33 @@ def _fetch_bytes(
     req = Request(
         url,
         headers={
-            "User-Agent": "VeriTrace-Forensics/1.0",
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) "
+                "Chrome/126.0.0.0 Safari/537.36"
+            ),
             "Accept": "image/*,text/html;q=0.9,*/*;q=0.5",
         },
     )
-    with urlopen(req, timeout=timeout_seconds) as resp:
-        final_url = resp.geturl() or url
-        _validate_http_url(final_url)
-        content_type = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
-        data = resp.read(max_bytes + 1)
-        if len(data) > max_bytes:
-            raise UrlMediaError("Remote media exceeds maximum allowed size.", status_code=422)
-        return data, content_type, final_url
+    try:
+        with urlopen(req, timeout=timeout_seconds) as resp:
+            final_url = resp.geturl() or url
+            _validate_http_url(final_url)
+            content_type = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+            data = resp.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise UrlMediaError("Remote media exceeds maximum allowed size.", status_code=422)
+            return data, content_type, final_url
+    except HTTPError as exc:
+        status = 502 if exc.code >= 500 else 422
+        raise UrlMediaError(
+            f"Remote server rejected request (HTTP {exc.code}).",
+            status_code=status,
+        ) from exc
+    except URLError as exc:
+        raise UrlMediaError(f"Could not reach remote URL: {exc.reason}", status_code=422) from exc
+    except TimeoutError as exc:
+        raise UrlMediaError("Remote URL request timed out.", status_code=422) from exc
 
 
 def extract_media_from_url(
@@ -95,13 +111,13 @@ def extract_media_from_url(
             resolved = urljoin(final_url, candidate)
             try:
                 _validate_http_url(resolved)
+                img_bytes, img_ct, img_final_url = _fetch_bytes(
+                    resolved,
+                    timeout_seconds=timeout_seconds,
+                    max_bytes=max_bytes,
+                )
             except UrlMediaError:
                 continue
-            img_bytes, img_ct, img_final_url = _fetch_bytes(
-                resolved,
-                timeout_seconds=timeout_seconds,
-                max_bytes=max_bytes,
-            )
             if img_ct.startswith("image/") or not img_ct:
                 return {
                     "source_url": source_url,
