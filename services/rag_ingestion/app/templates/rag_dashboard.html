@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>VeriTrace — RAG Vector Ingestion Studio (KB-01 to KB-06)</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --surface: #ffffff;
+      --surface-muted: #f8fafc;
+      --navy: #0f172a;
+      --indigo: #4f46e5;
+      --indigo-dark: #3730a3;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok-bg: #ecfdf5;
+      --ok-border: #6ee7b7;
+      --ok-text: #065f46;
+      --amber-bg: #fff7ed;
+      --amber-border: #fdba74;
+      --amber-text: #9a3412;
+      --err-bg: #fef2f2;
+      --err-border: #fca5a5;
+      --err-text: #991b1b;
+      --code-bg: #0f172a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .topbar {
+      background: var(--navy);
+      color: #cbd5e1;
+      font-size: 12px;
+      padding: 8px 28px;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: var(--indigo); color: #fff; font-weight: 800;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 18px; }
+    .brand p { margin: 0; font-size: 12.5px; color: var(--muted); }
+    .status-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 12px; font-weight: 600; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid var(--border);
+      background: var(--surface-muted); color: var(--muted);
+    }
+    .pill.ok { background: var(--ok-bg); border-color: var(--ok-border); color: var(--ok-text); }
+    .pill.amber { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-text); }
+    main { max-width: 1240px; margin: 22px auto 48px; padding: 0 24px; }
+    .pipeline-strip {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 980px) { .pipeline-strip { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 600px) { .pipeline-strip { grid-template-columns: repeat(2, 1fr); } }
+    .stage-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 4px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .stage-box.active { border-top-color: var(--indigo); }
+    .stage-box.done { border-top-color: #10b981; }
+    .stage-id { font-size: 11px; font-weight: 700; color: var(--indigo); letter-spacing: 0.04em; }
+    .stage-name { font-size: 13px; font-weight: 700; margin: 2px 0; }
+    .stage-metric { font-size: 12px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; margin-bottom: 18px; }
+    @media (max-width: 920px) { .grid-2 { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .card h2 { margin: 0 0 4px; font-size: 16px; }
+    .card .sub { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+    .source-tabs, .inspector-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+    .tab {
+      background: var(--surface-muted); border: 1px solid var(--border);
+      color: var(--muted); padding: 6px 12px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 600; cursor: pointer;
+    }
+    .tab.active { background: var(--indigo); border-color: var(--indigo); color: #fff; }
+    label { display: block; font-size: 12px; font-weight: 600; color: #334155; margin-bottom: 4px; }
+    input[type="text"], input[type="number"], input[type="url"], select, textarea {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; font-family: inherit;
+      background: #fff; color: var(--text);
+    }
+    textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; min-height: 92px; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 10px; margin: 12px 0; }
+    @media (max-width: 600px) { .form-row { grid-template-columns: 1fr; } }
+    .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+    .btn {
+      border: none; border-radius: 8px; padding: 10px 16px;
+      font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: var(--indigo); color: #fff; }
+    .btn-primary:hover { background: var(--indigo-dark); }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .btn-secondary { background: var(--surface-muted); color: var(--text); border: 1px solid var(--border); }
+    .alert {
+      margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 13px;
+      background: var(--err-bg); border: 1px solid var(--err-border); color: var(--err-text);
+      display: none;
+    }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+    .chip {
+      font-size: 11.5px; padding: 4px 10px; border-radius: 999px;
+      background: #eef2ff; color: var(--indigo-dark); border: 1px solid #c7d2fe;
+      cursor: pointer;
+    }
+    .hit-card, .item-card {
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; margin-bottom: 10px; background: var(--surface-muted);
+    }
+    .hit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .score-badge {
+      font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
+      background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border);
+    }
+    .skip-badge {
+      font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 6px;
+      background: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border);
+    }
+    .meta-line { font-size: 11.5px; color: var(--muted); margin-top: 4px; word-break: break-all; }
+    .snippet { font-size: 13px; margin: 6px 0 0; color: #1e293b; }
+    pre.raw {
+      background: var(--code-bg); color: #e2e8f0; border-radius: 8px;
+      padding: 10px; font-size: 11.5px; overflow-x: auto; margin: 6px 0 0;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { background: var(--surface-muted); color: #334155; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.03em; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+    .pane { display: none; }
+    .pane.active { display: block; }
+    .empty-state { font-size: 13px; color: var(--muted); padding: 14px; text-align: center; border: 1px dashed var(--border); border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <span>VeriTrace Platform &mdash; RAG Vector Ingestion Service (<code>services/rag_ingestion</code>)</span>
+    <span>Hassan Mukhtar &nbsp;|&nbsp; ID: F2023065245 &nbsp;|&nbsp; KB-01 &rarr; KB-06 Live Demo</span>
+  </div>
+
+  <header>
+    <div class="brand">
+      <div class="brand-mark">VT</div>
+      <div>
+        <h1>RAG Vector Ingestion Studio</h1>
+        <p>Live interactive pipeline: RSS Polling &rarr; HTML Cleaning &rarr; Deduplication &rarr; Chunking &rarr; Embeddings &rarr; FAISS Search</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="syncPill" class="pill ok">Index Synced: 0 == 0</span>
+      <span id="dedupPill" class="pill">Dedup Cache: 0 URLs / 0 Hashes</span>
+      <span id="modePill" class="pill amber">Encoder: Offline Demo 384-d</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- 6-Stage Pipeline Strip -->
+    <div class="pipeline-strip">
+      <div class="stage-box" id="stage-kb01">
+        <div class="stage-id">KB-01</div>
+        <div class="stage-name">RSS Poller</div>
+        <div class="stage-metric" id="metric-kb01">Waiting to run</div>
+      </div>
+      <div class="stage-box" id="stage-kb02">
+        <div class="stage-id">KB-02</div>
+        <div class="stage-name">HTML Parser</div>
+        <div class="stage-metric" id="metric-kb02">Waiting to run</div>
+      </div>
+      <div class="stage-box" id="stage-kb03">
+        <div class="stage-id">KB-03</div>
+        <div class="stage-name">Deduplicator</div>
+        <div class="stage-metric" id="metric-kb03">Waiting to run</div>
+      </div>
+      <div class="stage-box" id="stage-kb04">
+        <div class="stage-id">KB-04</div>
+        <div class="stage-name">Chunker</div>
+        <div class="stage-metric" id="metric-kb04">Waiting to run</div>
+      </div>
+      <div class="stage-box" id="stage-kb05">
+        <div class="stage-id">KB-05</div>
+        <div class="stage-name">384-d Embeds</div>
+        <div class="stage-metric" id="metric-kb05">Waiting to run</div>
+      </div>
+      <div class="stage-box" id="stage-kb06">
+        <div class="stage-id">KB-06</div>
+        <div class="stage-name">FAISS Index</div>
+        <div class="stage-metric" id="metric-kb06">0 vectors synced</div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Left: Ingest Controls -->
+      <section class="card">
+        <h2>1. Run Ingestion Pipeline</h2>
+        <p class="sub">Sample feed intentionally includes malformed HTML, tracking params, a duplicate URL, and a syndicated wire reprint.</p>
+
+        <div class="source-tabs">
+          <button class="tab active" data-src="sample" onclick="setSource('sample', this)">Sample Feed (Demo)</button>
+          <button class="tab" data-src="url" onclick="setSource('url', this)">Live RSS URL</button>
+          <button class="tab" data-src="xml" onclick="setSource('xml', this)">Paste RSS XML</button>
+        </div>
+
+        <div id="src-sample" class="source-pane">
+          <div class="meta-line">Built-in 5-entry feed: <strong>3 unique articles</strong> (Flood Timeline, Bridge Inspection, Solar Storage) + <strong>1 duplicate URL</strong> + <strong>1 syndicated SHA-256 reprint</strong>.</div>
+        </div>
+        <div id="src-url" class="source-pane" style="display:none;">
+          <label for="feedUrl">RSS / Atom Feed URL</label>
+          <input id="feedUrl" type="url" placeholder="https://feeds.bbci.co.uk/news/rss.xml" />
+        </div>
+        <div id="src-xml" class="source-pane" style="display:none;">
+          <label for="rssXml">RSS / Atom XML Payload</label>
+          <textarea id="rssXml" placeholder="<rss version='2.0'>...</rss>"></textarea>
+        </div>
+
+        <div class="form-row">
+          <div>
+            <label for="maxTokens">Max Tokens (KB-04)</label>
+            <input id="maxTokens" type="number" min="10" max="512" value="25" />
+          </div>
+          <div>
+            <label for="overlapTokens">Overlap Tokens (KB-04)</label>
+            <input id="overlapTokens" type="number" min="0" max="200" value="10" />
+          </div>
+          <div>
+            <label for="encoderMode">Encoder Mode (KB-05)</label>
+            <select id="encoderMode" onchange="updateModePill()">
+              <option value="offline_demo">Offline Demo 384-d (Instant)</option>
+              <option value="minilm">Real all-MiniLM-L6-v2 (~90 MB first run)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button id="runBtn" class="btn btn-primary" onclick="runPipeline()">Run Pipeline (KB-01 &rarr; KB-06)</button>
+          <button class="btn btn-secondary" onclick="resetPipeline()">Reset Index</button>
+        </div>
+        <div id="ingestError" class="alert"></div>
+      </section>
+
+      <!-- Right: Semantic Vector Search -->
+      <section class="card">
+        <h2>2. Query FAISS Index (KB-05 + KB-06)</h2>
+        <p class="sub">Encodes your query into an L2-normalized 384-d vector and searches <code>IndexFlatIP</code> (inner product = cosine similarity).</p>
+
+        <div style="display:flex; gap:8px;">
+          <input id="searchQuery" type="text" placeholder="Ask or search indexed news passages..." onkeydown="if(event.key==='Enter') runSearch()" />
+          <button class="btn btn-primary" onclick="runSearch()">Search</button>
+        </div>
+
+        <div class="chips">
+          <span class="chip" onclick="quickSearch('satellite imagery flood timeline')">satellite imagery flood timeline</span>
+          <span class="chip" onclick="quickSearch('bridge structural inspection cables')">bridge structural inspection cables</span>
+          <span class="chip" onclick="quickSearch('solar battery grid storage')">solar battery grid storage</span>
+        </div>
+
+        <div id="searchResults">
+          <div class="empty-state">Run the ingestion pipeline first, then search to see vector IDs resolve to source article metadata.</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Bottom: Stage-by-Stage Inspector -->
+    <section class="card">
+      <h2>3. Stage-by-Stage Pipeline Inspector</h2>
+      <p class="sub">Inspect the exact output produced by each KB module on the latest run.</p>
+
+      <div class="inspector-tabs">
+        <button class="tab active" onclick="showPane('pane-kb03', this)">KB-03 Deduplication</button>
+        <button class="tab" onclick="showPane('pane-kb02', this)">KB-02 Clean Articles</button>
+        <button class="tab" onclick="showPane('pane-kb04', this)">KB-04 Chunks</button>
+        <button class="tab" onclick="showPane('pane-kb05', this)">KB-05 &amp; KB-06 Vectors</button>
+        <button class="tab" onclick="showPane('pane-kb01', this)">KB-01 Poll Log</button>
+      </div>
+
+      <div id="pane-kb03" class="pane active"><div class="empty-state">No ingestion run yet.</div></div>
+      <div id="pane-kb02" class="pane"><div class="empty-state">No ingestion run yet.</div></div>
+      <div id="pane-kb04" class="pane"><div class="empty-state">No ingestion run yet.</div></div>
+      <div id="pane-kb05" class="pane"><div class="empty-state">No ingestion run yet.</div></div>
+      <div id="pane-kb01" class="pane"><div class="empty-state">No ingestion run yet.</div></div>
+    </section>
+  </main>
+
+  <script>
+    let currentSource = 'sample';
+
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function setSource(src, btn) {
+      currentSource = src;
+      document.querySelectorAll('.source-tabs .tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.source-pane').forEach(p => p.style.display = 'none');
+      document.getElementById('src-' + src).style.display = 'block';
+    }
+
+    function showPane(id, btn) {
+      document.querySelectorAll('.inspector-tabs .tab').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      document.querySelectorAll('.pane').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+    }
+
+    function updateModePill() {
+      const mode = document.getElementById('encoderMode').value;
+      const pill = document.getElementById('modePill');
+      if (mode === 'minilm') {
+        pill.textContent = 'Encoder: all-MiniLM-L6-v2 (384-d)';
+        pill.className = 'pill ok';
+      } else {
+        pill.textContent = 'Encoder: Offline Demo 384-d';
+        pill.className = 'pill amber';
+      }
+    }
+
+    async function refreshStatus() {
+      const res = await fetch('/api/status');
+      const data = await res.json();
+      const syncPill = document.getElementById('syncPill');
+      syncPill.textContent = `Index Synced: ${data.vector_count} == ${data.metadata_count}`;
+      syncPill.className = data.is_synced ? 'pill ok' : 'pill amber';
+      document.getElementById('dedupPill').textContent = `Dedup Cache: ${data.dedup_urls_count} URLs / ${data.dedup_hashes_count} Hashes`;
+      document.getElementById('metric-kb06').textContent = `${data.vector_count} vectors synced`;
+      if (data.minilm_cached) {
+        const opt = document.querySelector('#encoderMode option[value="minilm"]');
+        opt.textContent = 'Real all-MiniLM-L6-v2 (Cached locally)';
+      }
+    }
+
+    function markStage(id, text) {
+      const box = document.getElementById('stage-' + id);
+      box.classList.add('done');
+      document.getElementById('metric-' + id).textContent = text;
+    }
+
+    async function runPipeline() {
+      const errBox = document.getElementById('ingestError');
+      errBox.style.display = 'none';
+      const btn = document.getElementById('runBtn');
+      btn.disabled = true;
+      btn.textContent = 'Running KB-01 → KB-06...';
+
+      try {
+        const payload = {
+          source_type: currentSource,
+          feed_url: document.getElementById('feedUrl').value,
+          rss_xml: document.getElementById('rssXml').value,
+          max_tokens: parseInt(document.getElementById('maxTokens').value, 10) || 25,
+          overlap_tokens: parseInt(document.getElementById('overlapTokens').value, 10) || 10,
+          encoder_mode: document.getElementById('encoderMode').value,
+        };
+        const res = await fetch('/api/pipeline/ingest', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Pipeline failed.');
+
+        markStage('kb01', `${data.kb01.new_items_count} new items polled`);
+        markStage('kb02', `${data.kb02.length} articles cleaned`);
+        markStage('kb03', `${data.kb03.unique_count} unique / ${data.kb03.duplicate_count} skipped`);
+        markStage('kb04', `${data.kb04.length} chunks created`);
+        markStage('kb05', `(${data.kb05.vector_shape.join(', ')}) ${data.kb05.dtype}`);
+        markStage('kb06', `${data.kb06.total_vectors} vectors synced`);
+
+        renderKB01(data.kb01);
+        renderKB02(data.kb02);
+        renderKB03(data.kb03);
+        renderKB04(data.kb04);
+        renderKB05(data.kb05, data.kb06);
+
+        await refreshStatus();
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.style.display = 'block';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Run Pipeline (KB-01 → KB-06)';
+      }
+    }
+
+    function renderKB01(kb01) {
+      document.getElementById('pane-kb01').innerHTML = `
+        <table>
+          <thead><tr><th>UTC ISO-8601 Timestamp</th><th>Feeds Polled</th><th>New Items</th><th>Failed Feeds</th></tr></thead>
+          <tbody>
+            <tr>
+              <td class="mono">${esc(kb01.timestamp)}</td>
+              <td>${kb01.feeds_polled}</td>
+              <td><strong>${kb01.new_items_count}</strong></td>
+              <td class="mono">${esc(Object.keys(kb01.failed_feeds).length ? JSON.stringify(kb01.failed_feeds) : 'None')}</td>
+            </tr>
+          </tbody>
+        </table>`;
+    }
+
+    function renderKB02(items) {
+      if (!items.length) {
+        document.getElementById('pane-kb02').innerHTML = '<div class="empty-state">No articles parsed.</div>';
+        return;
+      }
+      document.getElementById('pane-kb02').innerHTML = items.map(a => `
+        <div class="item-card">
+          <strong>${esc(a.headline)}</strong>
+          <div class="meta-line">Publisher: <strong>${esc(a.publisher)}</strong> &nbsp;|&nbsp; Canonical URL: <code>${esc(a.source_url)}</code> &nbsp;|&nbsp; Published: <code>${esc(a.published_at)}</code></div>
+          <p class="snippet">${esc(a.body_text)}</p>
+          <details style="margin-top:8px;">
+            <summary style="font-size:12px; color:#4f46e5; cursor:pointer;">Show stripped raw HTML input</summary>
+            <pre class="raw">${esc(a.raw_html_preview)}</pre>
+          </details>
+        </div>`).join('');
+    }
+
+    function renderKB03(kb03) {
+      document.getElementById('pane-kb03').innerHTML = `
+        <div class="meta-line" style="margin-bottom:10px;">
+          Received: <strong>${kb03.total_received}</strong> &nbsp;|&nbsp;
+          Unique Indexed: <strong style="color:#065f46">${kb03.unique_count}</strong> &nbsp;|&nbsp;
+          Duplicates Skipped: <strong style="color:#9a3412">${kb03.duplicate_count}</strong>
+        </div>
+        <table>
+          <thead><tr><th>Status</th><th>Reason</th><th>Incoming Article</th><th>Preserved Original Metadata</th><th>SHA-256 Prefix</th></tr></thead>
+          <tbody>
+            ${kb03.items.map(it => `
+              <tr>
+                <td><span class="${it.status === 'UNIQUE' ? 'score-badge' : 'skip-badge'}">${it.status}</span></td>
+                <td class="mono">${esc(it.reason || '—')}</td>
+                <td><strong>${esc(it.incoming_headline)}</strong><div class="meta-line">${esc(it.incoming_publisher)}</div></td>
+                <td><strong>${esc(it.preserved_publisher)}</strong><div class="meta-line">${esc(it.preserved_published_at)}<br/>${esc(it.preserved_url)}</div></td>
+                <td class="mono">${esc((it.content_hash || '').slice(0, 14))}…</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>`;
+    }
+
+    function renderKB04(chunks) {
+      if (!chunks.length) {
+        document.getElementById('pane-kb04').innerHTML = '<div class="empty-state">No new unique articles to chunk (all were duplicates).</div>';
+        return;
+      }
+      document.getElementById('pane-kb04').innerHTML = chunks.map(c => `
+        <div class="item-card">
+          <div class="hit-head">
+            <strong>${esc(c.headline)}</strong>
+            <span class="pill">Chunk ${c.chunk_index + 1} / ${c.total_chunks} &nbsp;(${c.token_count} tokens)</span>
+          </div>
+          <div class="meta-line mono">${esc(c.chunk_id)} &nbsp;|&nbsp; ${esc(c.publisher)} &nbsp;|&nbsp; ${esc(c.published_at)}</div>
+          <p class="snippet">${esc(c.text)}</p>
+        </div>`).join('');
+    }
+
+    function renderKB05(kb05, kb06) {
+      document.getElementById('pane-kb05').innerHTML = `
+        <table>
+          <thead><tr><th>Property</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Encoder Mode / Model</td><td class="mono">${esc(kb05.encoder_mode)} — ${esc(kb05.model_name)}</td></tr>
+            <tr><td>Embedding Shape &amp; Dtype</td><td class="mono">(${esc(kb05.vector_shape.join(', '))}) &nbsp; ${esc(kb05.dtype)}</td></tr>
+            <tr><td>Sample L2 Norms (unit = 1.0)</td><td class="mono">${esc(JSON.stringify(kb05.sample_l2_norms))}</td></tr>
+            <tr><td>Encoding Time</td><td class="mono">${kb05.elapsed_ms} ms</td></tr>
+            <tr><td>FAISS Assigned Vector IDs</td><td class="mono">${esc(JSON.stringify(kb06.assigned_ids))}</td></tr>
+            <tr><td>Sync Invariant (ntotal == metadata)</td><td><strong>${kb06.total_vectors} == ${kb06.total_metadata} (${kb06.is_synced ? 'SYNCED' : 'ERROR'})</strong></td></tr>
+          </tbody>
+        </table>`;
+    }
+
+    function quickSearch(q) {
+      document.getElementById('searchQuery').value = q;
+      runSearch();
+    }
+
+    async function runSearch() {
+      const q = document.getElementById('searchQuery').value.trim();
+      if (!q) return;
+      const mode = document.getElementById('encoderMode').value;
+      const res = await fetch('/api/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: q, top_k: 4, encoder_mode: mode }),
+      });
+      const data = await res.json();
+      const target = document.getElementById('searchResults');
+      if (!data.hits || !data.hits.length) {
+        target.innerHTML = '<div class="empty-state">No vectors indexed yet. Click "Run Pipeline" first.</div>';
+        return;
+      }
+      target.innerHTML = data.hits.map(h => `
+        <div class="hit-card">
+          <div class="hit-head">
+            <strong>${esc(h.metadata.headline)}</strong>
+            <span class="score-badge">cosine: ${h.score.toFixed(4)} &nbsp;|&nbsp; id #${h.vector_id}</span>
+          </div>
+          <div class="meta-line">${esc(h.metadata.publisher)} &nbsp;|&nbsp; Chunk ${h.metadata.chunk_index + 1}/${h.metadata.total_chunks} &nbsp;|&nbsp; <code>${esc(h.metadata.source_url)}</code></div>
+          <p class="snippet">${esc(h.metadata.text)}</p>
+        </div>`).join('');
+    }
+
+    async function resetPipeline() {
+      await fetch('/api/reset', { method: 'POST' });
+      ['kb01','kb02','kb03','kb04','kb05'].forEach(id => {
+        document.getElementById('stage-' + id).classList.remove('done');
+        document.getElementById('metric-' + id).textContent = 'Waiting to run';
+      });
+      ['pane-kb01','pane-kb02','pane-kb03','pane-kb04','pane-kb05'].forEach(id => {
+        document.getElementById(id).innerHTML = '<div class="empty-state">Index reset. Click "Run Pipeline" to ingest again.</div>';
+      });
+      document.getElementById('searchResults').innerHTML = '<div class="empty-state">Index reset. Run the pipeline to search again.</div>';
+      await refreshStatus();
+    }
+
+    refreshStatus();
+  </script>
+</body>
+</html>
