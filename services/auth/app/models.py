@@ -16,5 +16,7 @@ class User(Base):
     privacy_accepted = Column(Boolean, nullable=False, default=False)
     consent_timestamp = Column(DateTime(timezone=True), nullable=False)
     created_at = Column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
+    token_version = Column(Integer, default=1, nullable=False)
+    
 
     
