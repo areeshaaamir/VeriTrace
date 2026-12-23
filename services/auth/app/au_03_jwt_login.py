@@ -20,6 +20,7 @@ def create_access_token(user: User) -> str:
         "email": user.email,
         "role": user.role,
         "exp": expire,
+        "ver": user.token_version,
     }
     return jwt.encode(payload, SECRET_KEY, algorithm=ALGORITHM)
 

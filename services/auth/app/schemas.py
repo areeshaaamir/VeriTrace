@@ -59,4 +59,13 @@ class TokenResponse(BaseModel):
 class RoleAssignRequest(BaseModel):
     role: ValidRole
 
+ # VF-14 [AU-06]: Password update request schema
+class PasswordUpdateRequest(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=8)
+
+# VF-15 [AU-07]: Account deletion confirmation schema
+class DeleteAccountRequest(BaseModel):
+    password: str
     
+

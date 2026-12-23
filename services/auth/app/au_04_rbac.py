@@ -29,6 +29,35 @@ def get_current_token_payload(
             detail="Invalid authentication token.",
         )
 
+def get_current_user(
+    payload: dict = Depends(get_current_token_payload),
+    db: Session = Depends(get_db),
+) -> User:
+    user_id = payload.get("sub")
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication token.",
+        )
+
+    user = db.query(User).filter(User.id == int(user_id)).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found.",
+        )
+
+    # VF-13: Reject invalidated / logged-out tokens
+    token_ver = payload.get("ver")
+    if token_ver is None or token_ver != user.token_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token has been invalidated. Please log in again.",
+        )
+
+    return user 
+    
+
 
 def require_roles(allowed_roles: List[ValidRole]) -> Callable:
     """VF-12: Validates role claims and returns HTTP 403 for unauthorized access."""

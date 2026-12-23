@@ -5,10 +5,18 @@ from .schemas import RegisterRequest, UserResponse, LoginRequest, TokenResponse,
 from .au_01_registration import register_new_user
 from .au_03_jwt_login import authenticate_user
 from .au_04_rbac import require_roles, provision_user_role, get_current_token_payload
+from .au_05_logout import router as logout_router
+from .au_06_password import router as password_router
+from .au_07_delete_account import router as delete_account_router
+from .au_08_admin_rbac import router as admin_rbac_router 
 
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="VeriTrace Auth & RBAC Service", version="1.0.0")
+app.include_router(password_router) 
+app.include_router(delete_account_router) 
+app.include_router(admin_rbac_router) 
+app.include_router(logout_router) 
 
 
 @app.post("/auth/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
