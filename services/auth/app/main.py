@@ -53,3 +53,12 @@ def pro_forensic_view(
         "role": payload["role"],
     }
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],  # Demo ke liye sab allow
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
