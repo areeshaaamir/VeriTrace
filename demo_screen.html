@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VeriTrace: check a message or picture</title>
+<link rel="icon" href="data:,">
+<style>
+/* Same look as the VeriTrace Visual Forensics page */
+:root{--ink:#0f172a;--soft:#5a6a80;--line:#e2e8f0;--page:#f4f6fb;--sheet:#fff;--field:#f8fafc;
+ --brand:#4f46e5;--brand-ink:#3730a3;--brand-soft:#eef2ff;--brand-line:#c7d2fe;
+ --ok:#047857;--ok-soft:#ecfdf5;--late:#b45309;--late-soft:#fffbeb;--late-ink:#92400e;--bad:#b91c1c;--bad-soft:#fef2f2;--bad-ink:#991b1b}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--page);color:var(--ink);font:15px/1.5 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,p{margin:0}
+h1{font-size:22px;line-height:1.3} h2{font-size:16px;line-height:1.35} h3{font-size:14px;line-height:1.4}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #818cf8;outline-offset:2px}
+.topbar{background:var(--ink);color:#cbd5e1;font-size:12px;padding:8px 28px;display:flex;flex-wrap:wrap;gap:2px 20px;justify-content:space-between}
+header{background:var(--sheet);border-bottom:1px solid var(--line);padding:14px 28px;display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:700}
+.badge{width:30px;height:30px;border-radius:7px;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:14px}
+.pill{border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;background:var(--brand-soft);color:var(--brand-ink);white-space:nowrap}
+.pill[data-state=ok]{background:var(--ok-soft);color:#065f46}
+.pill[data-state=timeout]{background:var(--late-soft);color:var(--late-ink)}
+.pill[data-state=error]{background:var(--bad-soft);color:var(--bad-ink)}
+main{flex:1;width:100%;max-width:1200px;margin:0 auto;padding:26px 20px 40px}
+.title-row{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;margin-bottom:18px}
+.title-row p,.hint{color:var(--soft);font-size:13px}
+nav{display:flex;gap:8px}
+.tab{border:1px solid var(--line);background:var(--sheet);border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer}
+.tab:hover{border-color:var(--brand-line)}
+.tab[aria-pressed=true]{background:var(--brand-soft);border-color:var(--brand-line);color:var(--brand-ink)}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:18px;min-width:0}
+.card-head{display:flex;gap:12px;align-items:center;justify-content:space-between;margin-bottom:10px}
+.btn{border:0;border-radius:8px;background:var(--brand);color:#fff;padding:10px 18px;font-size:14px;font-weight:600;cursor:pointer;min-height:42px}
+.btn:hover{background:#4338ca}
+.btn:disabled{background:#64748b;cursor:progress}
+.btn.secondary{background:var(--sheet);color:var(--ink);border:1px solid var(--line)}
+.btn.secondary:disabled{background:var(--field);color:#94a3b8;cursor:not-allowed}
+.btn.secondary:hover:not(:disabled){border-color:var(--brand-line);color:var(--brand-ink)}
+
+.practice{background:var(--brand-soft);border:1px solid var(--brand-line);color:var(--brand-ink);border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:18px}
+.examples{margin-bottom:18px}
+.chip{border:1px solid var(--brand-line);background:var(--brand-soft);color:var(--brand-ink);border-radius:999px;padding:8px 16px;font-size:14px;font-weight:600;cursor:pointer;min-height:40px}
+.chip:hover:not(:disabled){background:#e0e7ff}
+.chip:disabled{opacity:.55;cursor:progress}
+.drop{width:100%;min-height:92px;border:2px dashed #cbd5e1;border-radius:8px;background:var(--field);cursor:pointer;display:grid;place-content:center;font-size:14px}
+.drop span{color:var(--soft);font-size:13px}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--brand-soft)}
+#intro{margin-top:18px}
+#intro ol{list-style:none;counter-reset:n;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+#intro li{counter-increment:n;position:relative;padding-left:42px;font-size:14px}
+#intro li::before{content:counter(n);position:absolute;left:0;top:0;width:30px;height:30px;border-radius:50%;background:var(--brand-soft);color:var(--brand-ink);font-weight:700;display:grid;place-items:center}
+#intro strong,#intro span{display:block} #intro span{color:var(--soft)}
+.tech{font-weight:400;font-size:12px;color:var(--soft);margin-left:6px}
+.bar{height:6px;border-radius:999px;background:var(--line);overflow:hidden;margin-top:6px}
+.bar span{display:block;height:100%;width:0;background:var(--ok);transition:width .2s}
+.task h3{display:flex;justify-content:space-between;gap:12px}
+
+/* Form */
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px;align-items:start}
+.full{grid-column:1/-1}
+label,.label{display:block;font-size:12px;font-weight:600;color:var(--soft);margin-bottom:5px}
+textarea,input[type=text],select{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:9px 10px;background:var(--field);font-size:14px;min-height:42px}
+textarea{min-height:92px;resize:vertical;display:block}
+.hint{margin-top:5px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+#picture-box{display:flex;gap:12px;align-items:center}
+#picture-box img{width:132px;height:88px;object-fit:cover;border:1px solid var(--line);border-radius:8px;background:var(--field)}
+#actions{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:16px}
+#settings{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+#settings .fields{margin-top:12px}
+.problem{color:var(--bad-ink);background:var(--bad-soft);border:1px solid #fca5a5;border-radius:12px;padding:12px 14px;margin-top:14px}
+
+/* Results */
+.columns{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;margin-top:18px;align-items:start}
+.side{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:16px 0 20px}
+#summary{border-radius:14px;padding:16px 18px;background:var(--sheet);border:1px solid var(--line);margin-top:18px;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;scroll-margin-top:12px}
+#summary>div{flex:1 1 300px}
+#summary strong{display:block;font-size:18px}
+#summary p{font-size:14px}
+#summary[data-state=ok]{background:var(--ok-soft);border-color:#a7f3d0;color:#065f46}
+#summary[data-state=timeout]{background:var(--late-soft);border-color:#fcd34d;color:var(--late-ink)}
+#summary[data-state=error]{background:var(--bad-soft);border-color:#fca5a5;color:var(--bad-ink)}
+.kv{display:grid;grid-template-columns:minmax(96px,auto) minmax(0,1fr);gap:12px;padding:7px 0;font-size:13px;border-bottom:1px solid #f1f5f9}
+.kv:last-child{border:0}
+.kv dt{color:var(--soft)} .kv dd{margin:0;text-align:right;overflow-wrap:anywhere}
+dl{margin:0}
+ol.route{list-style:none;margin:0;padding:0}
+.stop{position:relative;padding:0 0 18px 38px;min-height:48px}
+.route>li:not(:last-child)::before{content:"";position:absolute;left:11px;top:24px;bottom:-2px;width:2px;background:var(--line)}
+.route>li.pair::before{top:-2px!important}
+.route>li.passed:not(:last-child)::before{background:var(--brand)}
+.dot{position:absolute;left:0;top:0;width:24px;height:24px;border-radius:50%;border:2px solid #cbd5e1;background:#fff;display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1;color:#fff}
+[data-state=ok]>.dot{background:var(--ok);border-color:var(--ok)}
+[data-state=timeout]>.dot{background:var(--late);border-color:var(--late)}
+[data-state=error]>.dot{background:var(--bad);border-color:var(--bad)}
+[data-state=running]>.dot{border-color:var(--brand);border-right-color:transparent;animation:turn .8s linear infinite}
+[data-state=skipped]>.dot{border-style:dashed;border-color:#94a3b8}
+@keyframes turn{to{transform:rotate(360deg)}}
+.stop p{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.stop[data-state=timeout]>p{color:var(--late-ink)} .stop[data-state=error]>p{color:var(--bad-ink)}
+.pair{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-left:38px}
+#technical{margin-top:18px}
+summary{cursor:pointer;font-weight:600;font-size:14px}
+pre{overflow:auto;max-height:340px;background:var(--ink);color:#e2e8f0;padding:14px;border-radius:10px;font-size:12px;margin:12px 0 0}
+
+/* Check all tasks */
+#score{color:var(--soft);font-size:14px}
+.task{margin-top:18px}
+.task ul{list-style:none;margin:8px 0 0;padding:0}
+.check{position:relative;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:2px 24px;padding:11px 0 11px 38px;border-top:1px solid #f1f5f9;font-size:14px}
+.check .dot{top:10px}
+.check p:last-child{color:var(--soft);font-size:13px;overflow-wrap:anywhere}
+.check[data-state=error] p:last-child{color:var(--bad-ink)}
+footer{background:var(--ink);color:#94a3b8;font-size:12px;padding:22px 28px;text-align:center}
+
+/* Tablet */
+@media(max-width:900px){.columns,.side{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:901px){#services{grid-template-columns:repeat(4,minmax(0,1fr))}}
+/* Phone: one column, larger touch targets, 16px fields so that phones do not zoom in */
+@media(max-width:600px){
+ .topbar,header{padding-left:16px;padding-right:16px} main{padding:20px 12px 32px} h1{font-size:20px}
+ nav{width:100%} .tab{flex:1;min-height:44px;padding:8px 6px}
+ .card{padding:15px} .fields{grid-template-columns:minmax(0,1fr)} #intro ol{grid-template-columns:minmax(0,1fr);gap:14px} .chip{min-height:44px;flex:1 1 auto}
+ textarea,input[type=text],select{font-size:16px;min-height:44px} .btn{min-height:44px;flex:1 1 auto}
+ #actions .btn{width:100%} #actions{flex-direction:column;align-items:stretch}
+ .check{grid-template-columns:minmax(0,1fr)} .checks-head{flex-direction:column;align-items:stretch}
+}
+@media(max-width:440px){.pair{grid-template-columns:1fr;gap:0}}
+@media(prefers-reduced-motion:reduce){[data-state=running]>.dot{animation:none;border-right-color:var(--brand)}}
+</style>
+</head>
+<body>
+<div class="topbar"><span>Misinformation and AI Deepfake Detection System</span><span>MDDS demo</span></div>
+<header>
+  <div class="brand"><span class="badge" aria-hidden="true">V</span>VeriTrace</div>
+  <span class="pill">Practice mode</span>
+</header>
+<main>
+  <div class="title-row">
+    <div>
+      <h1 id="title">Check a message or picture</h1>
+      <p id="subtitle">Send a claim, a picture, or both, and follow each check as it happens.</p>
+    </div>
+    <nav aria-label="Screens">
+      <button type="button" class="tab" data-view="try" aria-pressed="true">Check something</button>
+      <button type="button" class="tab" data-view="all" aria-pressed="false">Test the system</button>
+    </nav>
+  </div>
+
+  <section id="try">
+    <p class="practice"><strong>Practice mode.</strong> The AI services are simulated, so this shows how the system works. It can’t say yet if something is true or fake.</p>
+
+    <form class="card" id="form">
+      <div class="card-head"><h2>What do you want to check?</h2></div>
+      <div class="examples">
+        <span class="label">New here? Try an example</span>
+        <div class="row">
+          <button type="button" class="chip" data-example="text">A text message</button>
+          <button type="button" class="chip" data-example="picture">A picture with words</button>
+          <button type="button" class="chip" data-example="slow">A slow service</button>
+        </div>
+      </div>
+      <div class="fields">
+        <div>
+          <label for="claim">Message or caption</label>
+          <textarea id="claim" placeholder="Paste the message you received"></textarea>
+        </div>
+        <div>
+          <span class="label">Picture (optional)</span>
+          <button type="button" id="choose" class="drop"><strong>Choose a picture</strong><span>or drop one here</span></button>
+          <input type="file" id="file" accept="image/*" hidden>
+          <div id="picture-box" hidden><img id="preview" alt="Selected picture"><button type="button" class="btn secondary" id="remove">Remove picture</button></div>
+        </div>
+        <div class="full" id="words-field" hidden>
+          <label for="words">What words are in the picture?</label>
+          <input type="text" id="words" placeholder="Leave empty if there are none">
+          <p class="hint">Later the system will read these by itself. For now, please type them.</p>
+        </div>
+      </div>
+      <p class="problem" id="problem" role="alert" hidden></p>
+      <div id="actions">
+        <button class="btn" id="send">Check it</button>
+        <button type="button" class="btn secondary" id="clear">Start over</button>
+      </div>
+      <details id="settings">
+        <summary>Test settings</summary>
+        <p class="hint">Make a service slow or broken, or change the user type, to see how the system reacts. <span id="limit-hint"></span></p>
+        <div class="fields" id="services">
+          <div>
+            <label for="tier">User type</label>
+            <select id="tier"><option value="">Guest, 5 checks a minute</option><option value="free-key-123">Free, 20 checks a minute</option><option value="premium-key-123">Premium, 100 checks a minute</option><option value="admin-key-123" selected>Admin, 500 checks a minute</option></select>
+          </div>
+        </div>
+      </details>
+    </form>
+
+    <div class="card" id="intro">
+      <h2>How it works</h2>
+      <ol>
+        <li><strong>You send it</strong><span>A message, a picture, or both.</span></li>
+        <li><strong>The system checks it</strong><span>It looks at the picture, compares the claim with evidence and searches for where it came from.</span></li>
+        <li><strong>You get one answer</strong><span>If one check is too slow, you still get the others.</span></li>
+      </ol>
+    </div>
+
+    <div id="result" hidden>
+      <div id="summary" role="status" tabindex="-1"><div><strong id="headline"></strong><p id="notice"></p></div><button type="button" class="btn secondary" id="next" hidden></button></div>
+      <div class="columns">
+        <div class="card">
+          <div class="card-head"><h2>What happened, step by step</h2></div>
+          <ol class="route" id="route"></ol>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Text that was checked</h2><span class="pill" id="p-texts"></span></div>
+          <dl id="texts"></dl>
+        </div>
+      </div>
+      <details class="card" id="technical">
+        <summary>Technical details</summary>
+        <div class="side">
+          <div>
+            <div class="card-head"><h3>API gateway and rate limit</h3><span class="pill" id="p-gateway"></span></div>
+            <dl>
+              <div class="kv"><dt>Request ID</dt><dd id="d-id"></dd></div>
+              <div class="kv"><dt>User type</dt><dd id="d-tier"></dd></div>
+              <div class="kv"><dt>Requests left this minute</dt><dd id="d-left"></dd></div>
+              <div class="kv"><dt>HTTP code</dt><dd id="d-code"></dd></div>
+            </dl>
+          </div>
+          <div>
+            <div class="card-head"><h3>Verdict cache (Redis)</h3><span class="pill" id="p-cache"></span></div>
+            <dl>
+              <div class="kv"><dt>Saved answer</dt><dd id="d-match"></dd></div>
+              <div class="kv"><dt>Search time</dt><dd id="d-lookup"></dd></div>
+              <div class="kv"><dt>Total time</dt><dd id="d-time"></dd></div>
+            </dl>
+          </div>
+          <div>
+            <div class="card-head"><h3>Service timeouts</h3><span class="pill" id="p-services"></span></div>
+            <dl id="limits"></dl>
+          </div>
+        </div>
+        <h3>Full answer from the gateway</h3>
+        <pre id="raw"></pre>
+      </details>
+    </div>
+  </section>
+
+  <section id="all" class="card" hidden>
+    <div class="card-head checks-head">
+      <div><h2>Test results</h2><p id="score" role="status">14 quick tests of the real gateway, cache and LangGraph code. Takes about 20 seconds.</p></div>
+      <button type="button" class="btn" id="run-all">Run all tests</button>
+    </div>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+    <div id="tasks"></div>
+  </section>
+</main>
+<footer>VeriTrace, Misinformation and AI Deepfake Detection System</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children); return e; };
+const SERVICES = {image_forensics: 'Visual Forensics', claim_verification: 'Claim Verification (NLI)', provenance_tracing: 'Provenance Tracing'};
+const SOURCES = {user_input: 'Your message', ocr: 'Words in the picture'};
+const MARK = {ok: '✓', timeout: '!', error: '✕'};
+const KEY = {'X-API-Key': 'admin-key-123'};
+let picture = null, limit = 3;
+
+function setState(node, state, text) {
+  node.dataset.state = state;
+  node.querySelector(':scope > .dot').textContent = MARK[state] || '';
+  if (text !== undefined) node.querySelector(':scope > p').textContent = text;
+}
+
+// ---------- talk to the project ----------
+async function call(path, options = {}) {
+  const response = await fetch(path, options);
+  const body = await response.json().catch(() => ({}));
+  return {code: response.status, body, header: name => response.headers.get(name)};
+}
+const post = (path, body, headers = {}) => call(path, {method: 'POST', headers: {'Content-Type': 'application/json', ...headers}, body: JSON.stringify(body)});
+const configure = (settings = {}, forget = false) => post('/demo/settings?forget=' + forget, settings);
+async function verify(payload, headers = {}, key = KEY) {
+  const began = performance.now();
+  const answer = await post('/api/v1/verify', payload, {...key, ...headers});
+  return {...answer, ms: performance.now() - began};
+}
+
+// ---------- pictures ----------
+function draw(words) {
+  const canvas = el('canvas', {width: 640, height: 420}), pen = canvas.getContext('2d');
+  pen.fillStyle = '#2f5d73'; pen.fillRect(0, 0, 640, 420);
+  pen.fillStyle = '#e2a93b'; pen.beginPath(); pen.arc(500, 110, 56, 0, 7); pen.fill();
+  pen.fillStyle = '#173443'; pen.beginPath(); pen.moveTo(0, 420); pen.lineTo(210, 170); pen.lineTo(400, 420); pen.fill();
+  if (words) {
+    pen.fillStyle = '#fff'; pen.fillRect(30, 300, 580, 80);
+    pen.fillStyle = '#111'; pen.font = '600 38px sans-serif'; pen.textAlign = 'center'; pen.fillText(words, 320, 354, 550);
+  }
+  return canvas.toDataURL('image/png');
+}
+const base64 = url => url.slice(url.indexOf(',') + 1);
+function showPicture(url) {
+  picture = url;
+  $('picture-box').hidden = $('words-field').hidden = !url; $('choose').hidden = !!url;
+  if (url) $('preview').src = url;
+}
+$('choose').onclick = () => $('file').click();
+function loadPicture(file) {
+  if (!file) return;
+  if (!file.type.startsWith('image/')) return problem('That file isn’t a picture. Choose a JPG or PNG.');
+  problem();
+  const reader = new FileReader();
+  reader.onload = () => { $('words').value = ''; usingSample = false; showPicture(reader.result); };
+  reader.readAsDataURL(file);
+}
+$('file').onchange = event => { loadPicture(event.target.files[0]); event.target.value = ''; };
+$('choose').ondragover = event => { event.preventDefault(); $('choose').classList.add('over'); };
+$('choose').ondragleave = () => $('choose').classList.remove('over');
+$('choose').ondrop = event => { event.preventDefault(); $('choose').classList.remove('over'); loadPicture(event.dataTransfer.files[0]); };
+let usingSample = false;
+const useSample = () => { usingSample = true; $('words').value = 'FREE FUEL FOR 30 DAYS'; showPicture(draw($('words').value)); };
+$('words').oninput = () => { if (usingSample) showPicture(draw($('words').value)); };
+$('remove').onclick = () => { showPicture(null); $('choose').focus(); };
+
+// ---------- the route ----------
+const stop = (id, name, tech, tag = 'li') => el(tag, {className: 'stop', id}, el('span', {className: 'dot', ariaHidden: 'true'}), el('h3', {}, name, el('span', {className: 'tech', textContent: tech})), el('p'));
+$('route').append(stop('s-gateway', 'Receive the request', 'API gateway'), stop('s-cache', 'Look for a saved answer', 'Redis cache'), stop('image_forensics', 'Check the picture', 'Visual Forensics'),
+  stop('s-merge', 'Join the text', 'LangGraph'),
+  el('li', {className: 'pair', id: 's-pair'}, stop('claim_verification', 'Compare with evidence', 'NLI', 'div'), stop('provenance_tracing', 'Search for the origin', 'Provenance', 'div')),
+  stop('s-answer', 'Give the answer', ''));
+const IDLE = Object.fromEntries(['s-gateway', 's-cache', 'image_forensics', 's-merge', 'claim_verification', 'provenance_tracing', 's-answer'].map(id => [id, 'Waiting']));
+function resetRoute() {
+  for (const [id, text] of Object.entries(IDLE)) setState($(id), 'idle', text);
+  clearCards();
+  document.querySelectorAll('.route > li').forEach(li => li.classList.remove('passed'));
+}
+function pill(card, state, text) { $('p-' + card).dataset.state = state; $('p-' + card).textContent = text; }
+const field = (name, value) => { $('d-' + name).textContent = value ?? '—'; };
+const lines = (target, rows) => $(target).replaceChildren(...rows.map(([name, value]) => el('div', {className: 'kv'}, el('dt', {textContent: name}), el('dd', {textContent: value}))));
+const WORDS = {ok: 'Finished in time', timeout: 'Stopped, too slow', error: 'Failed', skipped: 'Not needed'};
+function clearCards(text = 'Ready') {
+  for (const card of ['gateway', 'cache', 'services', 'texts']) pill(card, '', text);
+  for (const name of ['id', 'tier', 'left', 'code', 'match', 'lookup', 'time']) field(name);
+  lines('limits', Object.values(SERVICES).map(name => [name, `Limit ${limit} seconds`]));
+  lines('texts', Object.values(SOURCES).map(name => [name, '—']));
+}
+function showCards({body, code, ms, header}) {
+  const results = body.results || {}, texts = body.text_segments || [], saved = header('X-Cache') === 'HIT', checked = Object.keys(results).length > 0;
+  pill('gateway', code === 429 ? 'error' : 'ok', code === 429 ? 'Limit reached' : 'Accepted');
+  field('id', header('X-Request-ID')); field('code', code);
+  field('tier', header('X-RateLimit-Tier')); field('left', `${header('X-RateLimit-Remaining')} of ${header('X-RateLimit-Limit')}`);
+  pill('cache', saved ? 'ok' : '', saved ? 'HIT' : header('X-Cache') || 'Not used');
+  field('match', saved ? (header('X-Cache-Match') === 'similar' ? 'Yes, similar picture' : 'Yes, same content') : 'No');
+  field('lookup', saved ? header('X-Cache-Time-Ms') + ' ms' : '—'); field('time', seconds(ms));
+  const [state, text] = !checked ? ['', 'Not run'] : saved ? ['', 'Not run again'] : {complete: ['ok', 'Complete'], partial: ['timeout', 'Partial'], failed: ['error', 'Failed']}[body.status];
+  pill('services', state, text);
+  lines('limits', Object.entries(SERVICES).map(([key, name]) => [name, !checked || saved ? 'Not run' : WORDS[results[key]?.status || 'skipped']]));
+  pill('texts', texts.length ? 'ok' : '', texts.length === 2 ? 'Joined' : texts.length ? 'One text' : checked ? 'No text' : 'Not checked');
+  lines('texts', Object.entries(SOURCES).map(([source, name]) => [name, texts.find(t => t.source === source)?.text || (checked ? 'None' : '—')]));
+}
+const pass = (...ids) => ids.forEach(id => $(id).classList.add('passed'));
+const RUNNING = {image_forensics: 'Looking for signs of editing', claim_verification: 'Comparing the text with evidence', provenance_tracing: 'Looking for where it first appeared'};
+const seconds = ms => ms < 100 ? `${Math.max(1, Math.round(ms))} ms` : `${(ms / 1000).toFixed(1)} seconds`;
+
+function showService(name, state) {
+  const text = {running: RUNNING[name], ok: 'Done', timeout: `Too slow, stopped after ${limit} seconds`, error: 'Didn’t work this time', skipped: 'Not needed'}[state];
+  setState($(name), state, text);
+}
+async function followProgress(isDone) {
+  while (!isDone()) {
+    const {body} = await call('/demo/progress');
+    if (isDone()) return;
+    if (Object.keys(body).length) { setState($('s-gateway'), 'ok'); setState($('s-cache'), 'ok', 'Nothing saved, so a full check is running'); pass('s-gateway', 's-cache'); }
+    for (const [name, state] of Object.entries(body)) showService(name, state);
+    if (body.claim_verification || body.provenance_tracing) { setState($('s-merge'), 'ok'); pass('image_forensics', 's-merge'); }
+    await new Promise(done => setTimeout(done, 120));
+  }
+}
+function summary(state, headline, notice, next) {
+  $('intro').hidden = true; $('result').hidden = false;
+  $('summary').dataset.state = state; $('headline').textContent = headline; $('notice').textContent = notice;
+  $('next').hidden = !next;
+  if (next) [$('next').textContent, $('next').onclick] = next;
+}
+const again = ['Check it again', () => $('form').requestSubmit()];
+const repair = ['Make all services work and try again', () => { allWorking(); $('form').requestSubmit(); }];
+const allWorking = () => Object.keys(SERVICES).forEach(name => { $('b-' + name).value = 'ok'; });
+
+function showAnswer(answer) {
+  const {body, code, ms} = answer;
+  $('raw').textContent = JSON.stringify(body, null, 2);
+  const saved = answer.header('X-Cache') === 'HIT';
+  const state = {complete: 'ok', partial: 'timeout', failed: 'error'}[body.status];
+  showCards(answer);
+  if (code === 429) {
+    setState($('s-gateway'), 'error', 'Too many requests');
+    for (const step of Object.keys(IDLE).slice(1)) setState($(step), 'skipped', 'Not started');
+    return summary('error', 'You’ve reached the limit', `This user type has used all its checks for now. Wait ${answer.header('Retry-After')} seconds, then try again.`);
+  }
+  setState($('s-gateway'), 'ok', 'Accepted, and given an ID so it can be tracked');
+  pass('s-gateway');
+  if (!body.results) {
+    setState($('s-answer'), 'error', 'No answer');
+    return summary('error', 'This couldn’t be checked', typeof body.detail === 'string' ? body.detail : 'Check the text and the picture, then try again.');
+  }
+  if (body.status === 'rejected') {
+    for (const step of ['image_forensics', 's-merge', 'claim_verification', 'provenance_tracing']) setState($(step), 'skipped', 'Not started');
+    setState($('s-cache'), 'ok', 'Nothing saved');
+    setState($('s-answer'), 'error', 'Rejected');
+    return summary('error', 'This picture can’t be checked', 'The file is damaged or isn’t a picture. Choose another one.');
+  }
+  if (saved) {
+    setState($('s-cache'), 'ok', `Found a saved answer in ${seconds(+answer.header('X-Cache-Time-Ms'))}`);
+    for (const step of ['image_forensics', 's-merge', 'claim_verification', 'provenance_tracing']) setState($(step), 'skipped', 'Not needed, the saved answer was used');
+  } else {
+    setState($('s-cache'), 'ok', 'Nothing saved, so a full check was done');
+    for (const name of Object.keys(SERVICES)) showService(name, body.results[name]?.status || 'skipped');
+    const texts = body.text_segments;
+    setState($('s-merge'), texts.length ? 'ok' : 'skipped', texts.length ? texts.length > 1 ? 'Your message and the words in the picture were put together' : texts[0].source === 'ocr' ? 'Only the picture had words' : 'Only your message had text' : 'There was no text to join');
+    if (!body.results.claim_verification) $('claim_verification').querySelector('p').textContent = 'Not needed, there was no text';
+    if (!body.results.image_forensics) $('image_forensics').querySelector('p').textContent = 'Not needed, there was no picture';
+  }
+  pass('s-cache', 'image_forensics', 's-merge', 's-pair');
+  setState($('s-answer'), state, `Took ${seconds(ms)}`);
+  if (saved) summary('ok', 'Answered instantly from a saved check', 'The same content was checked a moment ago, so the system didn’t repeat the work.');
+  else if (body.status === 'complete') summary('ok', 'All checks finished', `It took ${seconds(ms)}. Check the same thing again and the saved answer comes back at once.`, again);
+  else if (body.status === 'partial') summary(state, 'You got part of the results', body.notice.replace('Partial result: ', ''), repair);
+  else summary(state, 'No results this time', body.notice.replace('No results: ', ''), repair);
+}
+
+for (const [name, label] of Object.entries(SERVICES)) {
+  const select = el('select', {id: 'b-' + name});
+  for (const [value, text] of [['ok', 'Works normally'], ['slow', 'Too slow'], ['fail', 'Broken']]) select.append(el('option', {value, textContent: text}));
+  $('services').append(el('div', {}, el('label', {htmlFor: select.id, textContent: label}), select));
+}
+const busy = on => ['send', 'clear', 'next', 'run-all'].map($).concat(...document.querySelectorAll('.chip')).forEach(button => { button.disabled = on; });
+const problem = text => { $('problem').hidden = !text; $('problem').textContent = text || ''; };
+const OFFLINE = 'The demo is not running. Start it again in CMD: python demo_screen.py';
+
+$('form').onsubmit = async event => {
+  event.preventDefault();
+  problem();
+  const text = $('claim').value.trim();
+  if (!text && !picture) return problem('Write a message or choose a picture first.');
+  busy(true); $('send').textContent = 'Checking';
+  resetRoute();
+  summary('running', 'Checking', 'Each step below lights up as it finishes.'); clearCards('Checking');
+  $('summary').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+  let done = false;
+  try {
+    const settings = Object.fromEntries(Object.keys(SERVICES).map(name => [name, $('b-' + name).value]));
+    await configure({...settings, ocr_text: picture ? $('words').value : null});
+    setState($('s-gateway'), 'running');
+    const following = followProgress(() => done).catch(() => {});
+    const answer = await verify({text: text || null, image_b64: picture ? base64(picture) : null}, {}, $('tier').value ? {'X-API-Key': $('tier').value} : {}).finally(() => done = true);
+    await following;
+    showAnswer(answer);
+  } catch { resetRoute(); summary('error', 'No connection', OFFLINE); }
+  busy(false); $('send').textContent = 'Check it';
+};
+
+$('clear').onclick = () => {
+  $('claim').value = $('words').value = ''; showPicture(null); problem();
+  allWorking(); $('tier').value = 'admin-key-123'; $('settings').open = false;
+  $('result').hidden = true; $('intro').hidden = false;
+  $('claim').focus();
+};
+document.querySelectorAll('.chip').forEach(chip => chip.onclick = () => {
+  const example = chip.dataset.example;
+  allWorking(); showPicture(null); $('words').value = '';
+  $('claim').value = example === 'text' ? 'Schools will be closed for 30 days' : 'Is this true?';
+  if (example !== 'text') useSample();
+  if (example === 'slow') { $('b-provenance_tracing').value = 'slow'; $('settings').open = true; }
+  $('form').requestSubmit();
+});
+
+// ---------- check all tasks ----------
+const unique = () => crypto.randomUUID().slice(0, 8);
+const words = 'FREE FUEL FOR 30 DAYS';
+const image = (text = words) => ({image_b64: base64(draw(text))});
+const list = texts => texts.map(t => `${t.source}: “${t.text}”`).join(', ') || 'no text';
+const TASKS = [
+  ['Gateway and LangGraph', [
+    ['A text claim skips Visual Forensics', async () => {
+      await configure({}, true);
+      const {body} = await verify({text: 'Claim ' + unique()});
+      return [body.skipped.join() === 'image_forensics' && body.status === 'complete', 'Ran: ' + Object.keys(body.results).map(n => SERVICES[n]).join(', ')];
+    }],
+    ['A picture goes to Visual Forensics before the text checks', async () => {
+      await configure({ocr_text: words}, true);
+      const {trace} = (await verify({text: 'Claim ' + unique(), ...image()})).body;
+      return [trace.indexOf('image_forensics') < trace.indexOf('claim_verification') && trace.includes('image_forensics'), 'Order: ' + trace.join(', ')];
+    }],
+    ['The request ID stays the same from start to end', async () => {
+      const id = crypto.randomUUID();
+      const answer = await verify({text: 'Claim ' + unique()}, {'X-Request-ID': id});
+      return [answer.header('X-Request-ID') === id && answer.body.correlation_id === id, 'Sent and received ' + id];
+    }],
+    ['Too many requests are stopped', async () => {
+      for (let n = 1; n <= 6; n++) {
+        const answer = await call('/api/v1/ping');
+        if (answer.code === 429) return [!!answer.header('Retry-After'), `Code 429, try again in ${answer.header('Retry-After')} seconds`];
+      }
+      return [false, 'Six requests without a key were all accepted'];
+    }],
+  ]],
+  ['Saved answers (Redis cache)', [
+    ['The same claim, typed differently, comes from the cache in under 100 ms', async () => {
+      await configure({}, true);
+      const id = unique();
+      await verify({text: `Free fuel ${id}`});
+      const again = await verify({text: `FREE  fuel ${id}!!`});
+      const time = +again.header('X-Cache-Time-Ms');
+      return [again.header('X-Cache') === 'HIT' && time < 100, `${again.header('X-Cache')} in ${time} ms`];
+    }],
+    ['A changed number is treated as a new claim', async () => {
+      await configure({}, true);
+      await verify({text: 'Free fuel for 30 days'});
+      const other = await verify({text: 'Free fuel for 3 days'});
+      return [other.header('X-Cache') === 'MISS', `${other.header('X-Cache')}, so LangGraph ran again`];
+    }],
+  ]],
+  ['Service timeouts and partial results', [
+    ['Provenance is too slow: the other two results still return with a notice', async () => {
+      await configure({provenance_tracing: 'slow', ocr_text: words}, true);
+      const {body, ms, code} = await verify({text: 'Claim ' + unique(), ...image()});
+      const r = body.results;
+      return [code === 200 && body.status === 'partial' && r.image_forensics.status === 'ok' && r.claim_verification.status === 'ok' && r.provenance_tracing.status === 'timeout' && body.notice.includes('Provenance Tracing timed out'), `${seconds(ms)}. ${body.notice}`];
+    }],
+    ['All services are too slow: the request still ends', async () => {
+      await configure({image_forensics: 'slow', claim_verification: 'slow', provenance_tracing: 'slow'}, true);
+      const {body, ms, code} = await verify({text: 'Claim ' + unique(), ...image()});
+      return [code === 504 && body.status === 'failed' && ms < limit * 2000 + 2000, `Ended after ${seconds(ms)} with code ${code}`];
+    }],
+    ['A failed service is reported as failed, not as slow', async () => {
+      await configure({provenance_tracing: 'fail'}, true);
+      const {body} = await verify({text: 'Claim ' + unique()});
+      return [body.failed.join() === 'provenance_tracing' && !body.timed_out.length && body.status === 'partial', body.notice];
+    }],
+    ['A partial result is not saved in the cache', async () => {
+      await configure({provenance_tracing: 'fail'}, true);
+      const claim = {text: 'Claim ' + unique()};
+      await verify(claim);
+      const again = await verify(claim);
+      return [again.header('X-Cache') === 'MISS', `Second request: ${again.header('X-Cache')}, so it was checked again`];
+    }],
+  ]],
+  ['Picture text and its source', [
+    ['Your caption and the words in the picture are merged before NLI', async () => {
+      await configure({ocr_text: words}, true);
+      const {body} = await verify({text: 'Is this true?', ...image()});
+      return [body.results.claim_verification.checked_text === `Is this true?\n${words}`, 'NLI received: “' + body.results.claim_verification.checked_text.replace('\n', ' / ') + '”'];
+    }],
+    ['Each text keeps its source', async () => {
+      await configure({ocr_text: words}, true);
+      const {text_segments: t} = (await verify({text: 'Is this true?', ...image()})).body;
+      return [t.length === 2 && t[0].source === 'user_input' && t[0].text === 'Is this true?' && t[1].source === 'ocr' && t[1].text === words, list(t)];
+    }],
+    ['A picture without a caption still has its words checked', async () => {
+      await configure({ocr_text: words}, true);
+      const {body} = await verify(image());
+      return [body.results.claim_verification?.checked_text === words, list(body.text_segments)];
+    }],
+    ['Empty picture text is left out', async () => {
+      await configure({ocr_text: ' \n'}, true);
+      const {body} = await verify({text: 'Is this true?', ...image('')});
+      return [list(body.text_segments) === 'user_input: “Is this true?”', list(body.text_segments)];
+    }],
+  ]],
+];
+const checks = [];
+for (const [task, items] of TASKS) {
+  const rows = el('ul'), count = el('span', {className: 'pill', textContent: `${items.length} tests`});
+  for (const [name, run] of items) {
+    const row = el('li', {className: 'check'}, el('span', {className: 'dot', ariaHidden: 'true'}), el('div', {textContent: name}), el('p', {textContent: 'Not run yet'}));
+    rows.append(row); checks.push([row, run, count, items.length]);
+  }
+  $('tasks').append(el('div', {className: 'task'}, el('h3', {}, task, count), rows));
+}
+$('run-all').onclick = async () => {
+  const button = $('run-all');
+  busy(true); button.textContent = 'Running';
+  checks.forEach(([row, , count, total]) => { setState(row, 'idle', 'Waiting'); count.dataset.state = ''; count.textContent = `${total} tests`; });
+  let passed = 0, number = 0;
+  const groups = new Map();
+  for (const [row, run, count, total] of checks) {
+    $('score').textContent = `Running test ${++number} of ${checks.length}`;
+    setState(row, 'running', 'Running');
+    let ok = false, seen;
+    try { [ok, seen] = await run(); } catch (error) { seen = error instanceof TypeError && error.message.includes('fetch') ? OFFLINE : 'Unexpected answer: ' + error.message; }
+    passed += ok ? 1 : 0;
+    const group = groups.get(count) || groups.set(count, {ok: 0, done: 0}).get(count);
+    group.done++; group.ok += ok ? 1 : 0;
+    if (group.done === total) { count.textContent = `${group.ok} of ${total} passed`; count.dataset.state = group.ok === total ? 'ok' : 'error'; }
+    $('bar').style.width = number / checks.length * 100 + '%';
+    setState(row, ok ? 'ok' : 'error', (ok ? 'Passed. ' : 'Failed. ') + seen);
+  }
+  $('score').textContent = passed === checks.length ? `All ${passed} tests passed` : `${checks.length - passed} of ${checks.length} tests failed`;
+  busy(false); button.textContent = 'Run all tests again';
+};
+
+document.querySelectorAll('nav button').forEach(button => button.onclick = () => {
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-pressed', b === button));
+  for (const view of ['try', 'all']) $(view).hidden = view !== button.dataset.view;
+  const testing = button.dataset.view === 'all';
+  $('title').textContent = testing ? 'Test the system' : 'Check a message or picture';
+  $('subtitle').textContent = testing ? 'See if every part of the MDDS backend works.' : 'Send a claim, a picture, or both, and follow each check as it happens.';
+});
+resetRoute();
+call('/demo/limits').then(({body}) => {
+  limit = body.demo; clearCards();
+  $('limit-hint').textContent = `Here a slow service is stopped after ${limit} seconds. The real limits are ${body.real.image_forensics}, ${body.real.claim_verification} and ${body.real.provenance_tracing} seconds.`;
+}).catch(() => summary('error', 'No connection', OFFLINE));
+</script>
+</body>
+</html>
